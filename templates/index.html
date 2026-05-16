@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>yt-dlp converter</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #171a23;
+      --panel-2: #1f2330;
+      --border: #2a2f3d;
+      --text: #e6e8ee;
+      --muted: #8b91a3;
+      --accent: #7c5cff;
+      --accent-2: #4cc9f0;
+      --ok: #2ecc71;
+      --err: #ff5c7a;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f7fb;
+        --panel: #ffffff;
+        --panel-2: #f0f2f8;
+        --border: #e2e6ef;
+        --text: #1a1d29;
+        --muted: #5b6376;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: radial-gradient(1200px 600px at 80% -10%, rgba(124,92,255,0.18), transparent 60%),
+                  radial-gradient(900px 500px at -10% 110%, rgba(76,201,240,0.14), transparent 60%),
+                  var(--bg);
+      color: var(--text);
+      font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    main {
+      width: 100%;
+      max-width: 560px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 30px 60px rgba(0,0,0,0.35);
+    }
+    h1 {
+      margin: 0 0 4px;
+      font-size: 22px;
+      letter-spacing: -0.01em;
+    }
+    .sub {
+      color: var(--muted);
+      margin: 0 0 22px;
+      font-size: 13px;
+    }
+    label.field {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin: 14px 0 6px;
+    }
+    input[type="url"], select {
+      width: 100%;
+      padding: 12px 14px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      outline: none;
+      font-size: 15px;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    input[type="url"]:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(124,92,255,0.25);
+    }
+    .seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .seg input { display: none; }
+    .seg label {
+      text-align: center;
+      padding: 10px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--muted);
+      user-select: none;
+    }
+    .seg input:checked + label {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: white;
+      box-shadow: 0 6px 18px rgba(124,92,255,0.35);
+    }
+    button {
+      margin-top: 18px;
+      width: 100%;
+      padding: 13px 16px;
+      border: 0;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: white;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform .05s ease, filter .15s ease, opacity .15s ease;
+    }
+    button:hover { filter: brightness(1.08); }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.6; cursor: progress; }
+
+    #status {
+      margin-top: 22px;
+      padding: 16px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .bar {
+      position: relative;
+      height: 10px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    #fill {
+      position: absolute;
+      inset: 0;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width .3s ease;
+    }
+    #fill.indeterminate {
+      width: 35% !important;
+      animation: slide 1.2s ease-in-out infinite;
+    }
+    @keyframes slide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(300%); }
+    }
+    #msg {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    #msg .title {
+      color: var(--text);
+      font-weight: 500;
+      display: block;
+      margin-bottom: 4px;
+      word-break: break-word;
+    }
+    #msg.err { color: var(--err); }
+    a.dl {
+      display: inline-block;
+      margin-top: 14px;
+      padding: 10px 14px;
+      background: var(--ok);
+      color: white;
+      text-decoration: none;
+      border-radius: 8px;
+      font-weight: 600;
+    }
+    footer {
+      margin-top: 18px;
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>YouTube → MP3 / MP4</h1>
+    <p class="sub">Paste a video URL, pick a format, and download.</p>
+
+    <form id="form" autocomplete="off">
+      <label class="field" for="url">URL</label>
+      <input id="url" type="url" required
+             placeholder="https://www.youtube.com/watch?v=..."
+             spellcheck="false" autocapitalize="off">
+
+      <label class="field">Format</label>
+      <div class="seg" role="radiogroup" aria-label="Format">
+        <input type="radio" id="f-mp3" name="format" value="mp3" checked>
+        <label for="f-mp3">MP3 (audio)</label>
+        <input type="radio" id="f-mp4" name="format" value="mp4">
+        <label for="f-mp4">MP4 (video)</label>
+      </div>
+
+      <label class="field" for="quality">Quality</label>
+      <select id="quality"></select>
+
+      <button id="go" type="submit">Convert</button>
+    </form>
+
+    <section id="status" hidden>
+      <div class="bar"><div id="fill"></div></div>
+      <p id="msg"></p>
+      <a id="dl" class="dl" hidden>Download file</a>
+    </section>
+
+    <footer>Local wrapper around yt-dlp · runs on 127.0.0.1</footer>
+  </main>
+
+  <script>
+    const QUALITY_OPTS = {
+      mp3: [
+        ["320", "320 kbps (best)"],
+        ["256", "256 kbps"],
+        ["192", "192 kbps"],
+        ["128", "128 kbps"],
+      ],
+      mp4: [
+        ["best",  "Best available"],
+        ["2160p", "Up to 2160p (4K)"],
+        ["1440p", "Up to 1440p (2K)"],
+        ["1080p", "Up to 1080p"],
+        ["720p",  "Up to 720p"],
+        ["480p",  "Up to 480p"],
+      ],
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const form = $("form"), urlEl = $("url"), qualityEl = $("quality"),
+          go = $("go"), statusEl = $("status"), fill = $("fill"),
+          msg = $("msg"), dl = $("dl");
+
+    function refillQualities() {
+      const fmt = document.querySelector('input[name="format"]:checked').value;
+      qualityEl.innerHTML = "";
+      for (const [v, label] of QUALITY_OPTS[fmt]) {
+        const o = document.createElement("option");
+        o.value = v; o.textContent = label;
+        qualityEl.appendChild(o);
+      }
+    }
+    document.querySelectorAll('input[name="format"]').forEach(r =>
+      r.addEventListener("change", refillQualities));
+    refillQualities();
+
+    function show(text, isError = false) {
+      msg.innerHTML = text;
+      msg.classList.toggle("err", isError);
+    }
+
+    async function poll(jobId) {
+      while (true) {
+        await new Promise(r => setTimeout(r, 700));
+        let s;
+        try {
+          const r = await fetch(`/api/status/${jobId}`);
+          if (!r.ok) throw new Error("Lost the job");
+          s = await r.json();
+        } catch (e) {
+          show("Connection lost: " + e.message, true);
+          return false;
+        }
+        if (s.status === "queued") {
+          fill.classList.add("indeterminate");
+          show(`<span class="title">Preparing…</span>Queued`);
+        } else if (s.status === "downloading") {
+          fill.classList.remove("indeterminate");
+          fill.style.width = (s.progress || 0) + "%";
+          const bits = [];
+          if (s.speed) bits.push(s.speed);
+          if (s.eta) bits.push("ETA " + s.eta);
+          show(`<span class="title">Downloading ${(s.progress || 0).toFixed(1)}%</span>${bits.join(" · ") || "&nbsp;"}`);
+        } else if (s.status === "processing") {
+          fill.classList.add("indeterminate");
+          show(`<span class="title">Converting…</span>Running ffmpeg`);
+        } else if (s.status === "done") {
+          fill.classList.remove("indeterminate");
+          fill.style.width = "100%";
+          show(`<span class="title">${escapeHtml(s.title || "Ready")}</span>Done · ${s.ext?.toUpperCase() || ""}`);
+          dl.href = `/api/file/${jobId}`;
+          dl.hidden = false;
+          return true;
+        } else if (s.status === "error") {
+          fill.classList.remove("indeterminate");
+          fill.style.width = "0%";
+          show("Failed: " + escapeHtml(s.error || "unknown error"), true);
+          return false;
+        }
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+      })[c]);
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fmt = document.querySelector('input[name="format"]:checked').value;
+      const body = {
+        url: urlEl.value.trim(),
+        format: fmt,
+        quality: qualityEl.value,
+      };
+      go.disabled = true;
+      dl.hidden = true;
+      statusEl.hidden = false;
+      fill.classList.add("indeterminate");
+      show(`<span class="title">Starting…</span>`);
+      try {
+        const r = await fetch("/api/download", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || "Bad request");
+        await poll(j.job_id);
+      } catch (err) {
+        fill.classList.remove("indeterminate");
+        show("Error: " + escapeHtml(err.message), true);
+      } finally {
+        go.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
